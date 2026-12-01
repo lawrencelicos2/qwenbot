@@ -470,12 +470,58 @@
       gap: 4px;
     }
     .attachment-preview.active { display: flex; }
+
+    /* v0.1.0 label */
+    #ver { position: fixed; right: 8px; bottom: 4px; z-index: 30; font-size: 9px; line-height: 1; color: #000; pointer-events: none; user-select: none; }
+
+    /* up / down prompt jump arrows (bottom of the right side line) */
+    .nav-arrows { position: absolute; bottom: calc(15% + 8px); left: min(calc(100% - 7px), calc(50% + 369px)); transform: translateX(calc(-50% + 1.5px)); z-index: 6; display: none; flex-direction: column; align-items: center; gap: 2px; }
+    .nav-arrows.show { display: flex; }
+    .nav-arrows button { background: transparent; border: none; padding: 5px 4px; cursor: pointer; color: #e5e7eb; line-height: 0; }
+    .nav-arrows button:hover { color: #9ca3af; }
+    .nav-arrows svg { display: block; }
+
+    /* thinking section */
+    .think { white-space: normal; margin: 0 0 10px 0; font-size: 12px; color: #6b7280; }
+    .think > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; user-select: none; }
+    .think > summary::-webkit-details-marker { display: none; }
+    .think-chev { display: inline-block; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s ease; flex-shrink: 0; }
+    .think[open] .think-chev { transform: rotate(45deg); }
+    .think-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .think.live .think-title { animation: thinkPulse 1.4s infinite ease-in-out; }
+    @keyframes thinkPulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    .think-body { white-space: pre-wrap; margin: 6px 0 0 3px; padding-left: 10px; border-left: 2px solid #e5e7eb; max-height: 240px; overflow-y: auto; line-height: 1.5; word-break: break-word; }
+    .think-body b { color: #374151; }
+
+    /* code box: file-card view + toggle */
+    .code-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 5px 10px; border-top: 1px solid #e5e7eb; background: #f9fafb; font-size: 11px; color: #9ca3af; }
+    .code-toggle { position: relative; width: 28px; height: 16px; border: none; border-radius: 8px; background: #d1d5db; cursor: pointer; padding: 0; transition: background 0.15s; flex-shrink: 0; }
+    .code-toggle .knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+    .codebox.compact .code-toggle { background: #6b7280; }
+    .codebox.compact .code-toggle .knob { transform: translateX(12px); }
+    .code-card { display: none; align-items: center; gap: 12px; padding: 12px 14px; white-space: normal; }
+    .codebox.compact .code-card { display: flex; }
+    .codebox.compact .code-head, .codebox.compact pre { display: none; }
+    .code-card-ic { width: 38px; height: 38px; border-radius: 10px; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .code-card-txt { flex: 1; min-width: 0; }
+    .code-card-title { font-size: 14px; font-weight: 600; color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .code-card-sub { font-size: 12px; color: #6b7280; margin-top: 2px; }
+    .code-spin { width: 18px; height: 18px; border: 2px solid #e5e7eb; border-top-color: #6b7280; border-radius: 50%; animation: codeSpin 0.8s linear infinite; flex-shrink: 0; margin-right: 6px; }
+    @keyframes codeSpin { to { transform: rotate(360deg); } }
+    .msg-time { font-size: 11px; color: #9ca3af; white-space: nowrap; }
+    .msg-actions { align-items: center; gap: 6px; }
+    .msg-time-bar { align-self: flex-end; margin: -14px 6px 0 0; flex-shrink: 0; }
   </style>
 </head>
 <body>
 
   <div class="side-line left"></div>
   <div class="side-line right"></div>
+  <div class="nav-arrows" id="nav-arrows">
+    <button id="nav-up" title="Previous prompt" aria-label="Previous prompt"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,7 7,1 13,7"></polyline></svg></button>
+    <button id="nav-down" title="Next prompt" aria-label="Next prompt"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 7,7 13,1"></polyline></svg></button>
+  </div>
+  <div id="ver">v0.1.0</div>
   <div class="fade fade-top"></div>
   <div class="fade fade-bottom"></div>
 
@@ -492,8 +538,21 @@
         <select id="provider-select">
           <option value="pollinations">Pollinations (free, no key needed)</option>
           <option value="grok">Grok / Groq (API key)</option>
+          <option value="gemma">Google Gemini 4 Hydrogen (AI Studio key)</option>
+          <option value="nvidia">NVIDIA Nemotron 3.5 Super VL (nvapi key)</option>
           <option value="llama">Llama 3.2 3B (local, cached, needs GPU)</option>
           <option value="local">Small local model (offline, weak)</option>
+        </select>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">Code speed</div>
+        <select id="code-speed">
+          <option value="4">Slow (4 lines/s)</option>
+          <option value="8">Chill (8 lines/s)</option>
+          <option value="15">Fast (15 lines/s)</option>
+          <option value="30">Very fast (30 lines/s)</option>
+          <option value="0">Unlimited</option>
         </select>
       </div>
 
@@ -508,6 +567,48 @@
         <button class="action-btn" id="grok-upload-btn">Upload Key File</button>
         <button class="action-btn" id="grok-clear-btn">Clear Saved Key</button>
         <input type="file" id="grok-file" accept=".txt,.key,.json,text/plain" style="display:none">
+      </div>
+
+      <div id="gemma-settings" style="display:none; flex-direction:column; gap:10px;">
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
+          style="font-size:12px; color:#2563eb; text-decoration:underline; text-align:center;">Get a Google AI Studio key</a>
+        <input type="password" id="gemma-key" placeholder="AI Studio key (AIza...)" autocomplete="off" spellcheck="false"
+          style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #d1d5db; font-size:12px; box-sizing:border-box;">
+        <select id="gemma-model" title="Thinking level">
+          <option value="XHIGH">Thinking: Extra High</option>
+          <option value="HIGH">Thinking: High</option>
+          <option value="MEDIUM">Thinking: Medium</option>
+          <option value="LOW">Thinking: Low</option>
+        </select>
+        <label style="font-size:12px; color:#374151; display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="gemma-lowtok" checked> Low-token mode (short history, no chat naming call, no web search, low thinking)
+        </label>
+        <label style="font-size:12px; color:#374151; display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="gemma-interactions" checked> Use the Interactions API (same call as the AI Studio playground, up to ~1M output in parts)
+        </label>
+        <label style="font-size:12px; color:#374151; display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="gemma-search" checked> Let Gemini search the web (weather, news, today's date stuff)
+        </label>
+        <input type="text" id="gemma-fallback" placeholder="Backup model if quota runs out (optional)" autocomplete="off" spellcheck="false"
+          style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #d1d5db; font-size:12px; box-sizing:border-box;">
+        <button class="action-btn" id="gemma-save-btn">Save Key</button>
+        <button class="action-btn" id="gemma-clear-btn">Clear Saved Key</button>
+      </div>
+
+      <div id="nvidia-settings" style="display:none; flex-direction:column; gap:10px;">
+        <a href="https://build.nvidia.com/settings/api-keys" target="_blank" rel="noopener noreferrer"
+          style="font-size:12px; color:#2563eb; text-decoration:underline; text-align:center;">Get an NVIDIA API key (nvapi-...)</a>
+        <input type="password" id="nv-key" placeholder="NVIDIA key (nvapi-...)" autocomplete="off" spellcheck="false"
+          style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #d1d5db; font-size:12px; box-sizing:border-box;">
+        <input type="text" id="nv-model" placeholder="Model (blank = nvidia/nemotron-3.5-super-vl-120b-a12b)" spellcheck="false"
+          style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #d1d5db; font-size:12px; box-sizing:border-box;">
+        <input type="text" id="nv-proxy" placeholder="Proxy URL (your Cloudflare Worker, needed in browsers)" spellcheck="false"
+          style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #d1d5db; font-size:12px; box-sizing:border-box;">
+        <label style="font-size:12px; color:#374151; display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="nv-think" checked> Thinking on (shows reasoning)
+        </label>
+        <button class="action-btn" id="nv-save-btn">Save</button>
+        <button class="action-btn" id="nv-clear-btn">Clear Saved Key</button>
       </div>
 
       <div id="pollinations-settings" style="display:none; flex-direction:column; gap:10px;">
@@ -714,11 +815,12 @@ self.onmessage = async (ev) => {
       }
       return out;
     }
-    function saveMessage(role, content, img) {
+    function saveMessage(role, content, img, think) {
       const chat = chats[currentChatId];
       if (!chat) return; // the chat was deleted while the reply was still coming in
       const msg = { role, content, time: Date.now() };
       if (img) msg.img = img;
+      if (think) msg.think = think;
       if (role === 'assistant') { const code = extractCode(content); if (code.length) msg.code = code; }
       chat.messages.push(msg);
       chat.updated = Date.now();
@@ -757,10 +859,10 @@ self.onmessage = async (ev) => {
     const providerSelect = document.getElementById('provider-select');
     const deviceSelect = document.getElementById('device-select');
     let provider = localStorage.getItem('qwen_provider');
-    if (provider !== 'llama' && provider !== 'local' && provider !== 'grok' && provider !== 'pollinations') provider = localStorage.getItem('qwen_grok_key') ? 'grok' : 'pollinations'; // default: Grok if you saved an xAI/Groq key in this browser, otherwise Pollinations (no key needed); old 'gemini' setting lands here too
+    if (provider !== 'llama' && provider !== 'local' && provider !== 'grok' && provider !== 'pollinations' && provider !== 'gemma' && provider !== 'nvidia') provider = localStorage.getItem('qwen_grok_key') ? 'grok' : 'pollinations'; // default: Grok if you saved an xAI/Groq key in this browser, otherwise Pollinations (no key needed); old 'gemini' setting lands here too
     // Gemini was removed: wipe its leftovers so a saved key doesn't sit in the browser
     ['qwen_gemini_key', 'qwen_gemini_model', 'qwen_gemini_auto'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
-    function isApi() { return provider === 'grok' || provider === 'pollinations'; }
+    function isApi() { return provider === 'grok' || provider === 'pollinations' || provider === 'gemma' || provider === 'nvidia'; }
 
     // ---------- Grok (xAI API): key + model cached in localStorage ----------
     const grokKeyInput = document.getElementById('grok-key');
@@ -1059,7 +1161,7 @@ self.onmessage = async (ev) => {
       throw last || new Error('Pollinations could not be reached.');
     }
     // Streams one reply; returns the finish reason ('stop', 'length', ...) or '' if the stream just ended.
-    async function pollStreamOnce(messages, onTok) {
+    async function pollStreamOnce(messages, onTok, onThink) {
       const res = await pollRequest(messages, true, { max_tokens: 4096 });
       const reader = res.body.getReader();
       const dec = new TextDecoder();
@@ -1079,6 +1181,8 @@ self.onmessage = async (ev) => {
             const j = JSON.parse(data);
             const c = j.choices && j.choices[0];
             const t = c && c.delta && c.delta.content;
+            const rs = c && c.delta && (c.delta.reasoning_content || c.delta.reasoning);
+            if (rs && onThink) onThink(rs);
             if (t) onTok(t);
             if (c && c.finish_reason) finish = c.finish_reason;
           } catch (e) {}
@@ -1089,7 +1193,7 @@ self.onmessage = async (ev) => {
     // The free tier often cuts long answers off mid-code. When that happens (length cap, a dropped stream, or the
     // reply ending inside an open ``` code block) we ask the model to carry on, and stitch the pieces together
     // without a repeated tail or a second code-fence opener.
-    async function pollGenerate(messages, onTok) {
+    async function pollGenerate(messages, onTok, onThink) {
       updatePollLabel();
       let acc = '';
       const inFence = () => (acc.match(/```/g) || []).length % 2 === 1;
@@ -1097,7 +1201,7 @@ self.onmessage = async (ev) => {
         const before = acc.length;
         let finish;
         if (round === 0) {
-          finish = await pollStreamOnce(messages, (t) => { acc += t; onTok(t); });
+          finish = await pollStreamOnce(messages, (t) => { acc += t; onTok(t); }, onThink);
         } else {
           const wasInFence = inFence();
           const msgs = messages.concat([
@@ -1118,7 +1222,7 @@ self.onmessage = async (ev) => {
             if (released) { acc += t; onTok(t); return; }
             head += t;
             if (head.length >= 220) release();
-          });
+          }, onThink);
           if (!released) release();
         }
         if (acc.length === before) break; // nothing new came back, stop
@@ -1132,19 +1236,27 @@ self.onmessage = async (ev) => {
     async function autoTitleChat(chatId) {
       const chat = chats[chatId];
       try {
-        if (!chat || chat.autoTitled || !isApi() || (provider === 'grok' && !grokKey)) return;
+        if (!chat || chat.autoTitled || !isApi() || (provider === 'grok' && !grokKey) || (provider === 'gemma' && (!gaiKey || Date.now() < gaiCoolUntil)) || (provider === 'nvidia' && !nvKey)) return;
         if ((chat.titleTries || 0) >= 3) return;
         chat.titleTries = (chat.titleTries || 0) + 1;
         chat.autoTitled = true;
         const firstUser = chat.messages.find(m => m.role === 'user');
         const firstAi = chat.messages.find(m => m.role === 'assistant');
+        if ((provider === 'gemma' && gaiLow) || provider === 'nvidia') { // low-token mode: name the chat from the first words, no API call
+          const w = String(firstUser ? firstUser.content : '').replace(/\[Attached File:[\s\S]*$/, '').replace(/[\r\n]+/g, ' ').replace(/[\"'`*#]/g, '').trim().split(/\s+/).slice(0, 6).join(' ');
+          if (w) { chat.title = w.charAt(0).toUpperCase() + w.slice(1); saveChats(); renderHistory(); }
+          return;
+        }
         const convoText = 'User: ' + String(firstUser ? firstUser.content : '').slice(0, 500) + '\nAssistant: ' + String(firstAi ? firstAi.content : '').slice(0, 500);
         const titleMsgs = [
           { role: 'system', content: 'You name chats. Read the start of a conversation and reply with ONLY a short title of 2 to 6 words for the topic being discussed, worded like a clear topic or task, for example "How to bake cookies" or "Fixing a Python import error". No quotes, no ending punctuation, no extra text.' },
           { role: 'user', content: convoText }
         ];
         let res;
-        if (provider === 'pollinations') {
+        if (provider === 'gemma') {
+          const gt = await gemmaOnce(titleMsgs);
+          res = { ok: true, json: async () => ({ choices: [{ message: { content: gt } }] }) };
+        } else if (provider === 'pollinations') {
           await sleepMs(3500); // keep clear of the free tier's per-IP request spacing
           res = await pollRequest(titleMsgs, false, { max_tokens: 400 }); // no temperature: some models reject anything but their default
         } else {
@@ -1209,7 +1321,453 @@ self.onmessage = async (ev) => {
       if ((m = txt.match(/try again in\s+(?:(\d+)m)?\s*([\d.]+)\s*(ms|s)/i))) out.wait = ((m[1] ? parseInt(m[1], 10) * 60000 : 0) + parseFloat(m[2]) * (m[3] === 'ms' ? 1 : 1000));
       return out;
     }
-    async function grokGenerate(messages, onTok) {
+
+    // ---------- Google Gemini 4 Hydrogen (AI Studio key): 1M token window, 65K output per reply ----------
+    const gaiKeyInput = document.getElementById('gemma-key');
+    const gaiModelSelect = document.getElementById('gemma-model');
+    let gaiKey = localStorage.getItem('qwen_gai_key') || '';
+    const gaiModel = 'gemini-4-hydrogen';
+    let gaiThink = localStorage.getItem('qwen_gai_think') || 'XHIGH';
+    if (!['LOW', 'MEDIUM', 'HIGH', 'XHIGH'].includes(gaiThink)) gaiThink = 'XHIGH';
+    gaiKeyInput.value = gaiKey;
+    gaiModelSelect.value = gaiThink;
+    const gaiSearchBox = document.getElementById('gemma-search');
+    const gaiFallbackInput = document.getElementById('gemma-fallback');
+    let gaiSearch = localStorage.getItem('qwen_gai_search') !== '0';
+    const gaiLowBox = document.getElementById('gemma-lowtok');
+    let gaiLow = localStorage.getItem('qwen_gai_lowtok') !== '0';
+    gaiLowBox.checked = gaiLow;
+    const gaiInterBox = document.getElementById('gemma-interactions');
+    let gaiInteractions = localStorage.getItem('qwen_gai_api') !== 'legacy';
+    gaiInterBox.checked = gaiInteractions;
+    let gaiSkipLvl = ''; // a thinking level Google refused once (e.g. xhigh): skip it from then on
+    let gaiFallback = localStorage.getItem('qwen_gai_fallback') || '';
+    gaiSearchBox.checked = gaiSearch;
+    gaiFallbackInput.value = gaiFallback;
+    let gaiCoolUntil = 0; // after a 429 we stop sending optional requests (chat titles) until this time
+    function updateGaiLabel() {
+      if (provider === 'gemma') document.getElementById('model-label').innerText = gaiModel + ' (Google AI Studio, thinking ' + gaiThink.toLowerCase() + ')' + (gaiKey ? '' : ' - add a key');
+    }
+    function saveGai() {
+      gaiKey = gaiKeyInput.value.trim();
+      gaiThink = gaiModelSelect.value;
+      gaiSearch = gaiSearchBox.checked;
+      gaiInteractions = gaiInterBox.checked;
+      gaiLow = gaiLowBox.checked;
+      gaiSkipLvl = '';
+      gaiFallback = gaiFallbackInput.value.trim();
+      try { localStorage.setItem('qwen_gai_key', gaiKey); localStorage.setItem('qwen_gai_think', gaiThink); localStorage.setItem('qwen_gai_search', gaiSearch ? '1' : '0'); localStorage.setItem('qwen_gai_api', gaiInteractions ? 'interactions' : 'legacy'); localStorage.setItem('qwen_gai_lowtok', gaiLow ? '1' : '0'); localStorage.setItem('qwen_gai_fallback', gaiFallback); } catch (e) {}
+      statusText.innerText = gaiKey ? 'Gemini key saved.' : 'No key saved.';
+      updateGaiLabel();
+    }
+    document.getElementById('gemma-save-btn').onclick = saveGai;
+    gaiKeyInput.addEventListener('change', saveGai);
+    gaiModelSelect.addEventListener('change', saveGai);
+    gaiSearchBox.addEventListener('change', saveGai);
+    gaiInterBox.addEventListener('change', saveGai);
+    gaiLowBox.addEventListener('change', saveGai);
+    gaiFallbackInput.addEventListener('change', saveGai);
+    document.getElementById('gemma-clear-btn').onclick = () => {
+      gaiKeyInput.value = '';
+      try { localStorage.removeItem('qwen_gai_key'); } catch (e) {}
+      saveGai();
+    };
+    // Turns our OpenAI-style messages into Gemini "contents" (+ the system text, if any)
+    function toGeminiContents(messages) {
+      let sys = '';
+      const contents = [];
+      for (const m of messages) {
+        if (m.role === 'system') { sys += (sys ? '\n\n' : '') + (typeof m.content === 'string' ? m.content : ''); continue; }
+        const parts = [];
+        if (Array.isArray(m.content)) {
+          for (const p of m.content) {
+            if (p.type === 'text') parts.push({ text: String(p.text) });
+            else if (p.type === 'image_url') {
+              const mm = String(p.image_url.url).match(/^data:([^;]+);base64,(.*)$/);
+              if (mm) parts.push({ inlineData: { mimeType: mm[1], data: mm[2] } });
+            }
+          }
+        } else parts.push({ text: String(m.content) });
+        if (!parts.length) continue;
+        contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts });
+      }
+      return { sys, contents };
+    }
+    // All Gemini calls go through one lane with a small gap, so the reply and the chat-naming call can never fire at the same moment
+    let gaiChain = Promise.resolve(), gaiLastAt = 0;
+    function gaiLane(fn) {
+      const run = gaiChain.then(async () => {
+        const gap = 500 - (Date.now() - gaiLastAt);
+        if (gap > 0) await sleepMs(gap);
+        try { return await fn(); } finally { gaiLastAt = Date.now(); }
+      });
+      gaiChain = run.catch(() => {});
+      return run;
+    }
+    // Reads Google's error JSON: the full message, how long to wait (RetryInfo), and whether it is a per-day quota
+    function gaiParseErr(txt) {
+      let msg = txt, retry = 0, perDay = false;
+      try {
+        const j = JSON.parse(txt), e = j.error || {};
+        msg = e.message || txt;
+        for (const d of (e.details || [])) {
+          if (d.retryDelay) { const m = String(d.retryDelay).match(/([\d.]+)\s*s/); if (m) retry = parseFloat(m[1]); }
+          for (const v of (d.violations || [])) if (/PerDay/i.test(String(v.quotaId || v.quotaMetric || ''))) perDay = true;
+        }
+      } catch (e) {}
+      if (!retry) { const m = String(msg).match(/retry in ([\d.]+)\s*s/i); if (m) retry = parseFloat(m[1]); }
+      return { msg: String(msg), retry, perDay };
+    }
+    // Sends one request, trying the biggest output size with thinking first and backing off if Google refuses a setting
+    async function gemmaFetchOne(model, messages, stream, maxOut, wantThoughts) {
+      const { sys, contents } = toGeminiContents(messages);
+      const base = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + (stream ? ':streamGenerateContent?alt=sse' : ':generateContent');
+      const web = wantThoughts && gaiSearch && !gaiLow; // web search only for real replies, not for chat naming
+      const variants = [
+        { out: maxOut, think: wantThoughts ? (gaiLow ? 'LOW' : gaiThink) : '', search: web, sysMode: 'native' },
+        { out: maxOut, think: wantThoughts ? 'HIGH' : '', search: web, sysMode: 'native' },
+        { out: maxOut, think: '', search: web, sysMode: 'native' },
+        { out: maxOut, think: '', search: false, sysMode: 'native' },
+        { out: Math.min(maxOut, 16384), think: '', search: false, sysMode: 'native' },
+        { out: Math.min(maxOut, 16384), think: '', search: false, sysMode: 'inline' }
+      ];
+      let lastTxt = '', res = null;
+      for (const v of variants) {
+        let cs = contents;
+        if (v.sysMode === 'inline' && sys) {
+          cs = contents.map(c => c);
+          const i = cs.findIndex(c => c.role === 'user');
+          if (i >= 0) cs[i] = { role: 'user', parts: [{ text: sys + '\n\n' }].concat(cs[i].parts) };
+        }
+        const gc = { maxOutputTokens: v.out };
+        if (v.think) gc.thinkingConfig = { includeThoughts: true, thinkingLevel: v.think };
+        const body = { contents: cs, generationConfig: gc };
+        if (sys && v.sysMode === 'native') body.systemInstruction = { parts: [{ text: sys }] };
+        if (v.search) body.tools = [{ google_search: {} }];
+        res = await gaiLane(() => fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gaiKey }, body: JSON.stringify(body) }));
+        if (res.ok) return res;
+        try { lastTxt = await res.text(); } catch (e) { lastTxt = ''; }
+        if (res.status !== 400) break; // only a 400 means "I don't like this setting", other errors are real
+      }
+      const info = gaiParseErr(lastTxt);
+      const err = new Error('Gemini API error ' + (res ? res.status : '') + (info.msg ? ': ' + info.msg.slice(0, 1500) : ''));
+      err.status = res ? res.status : 0;
+      err.retry = info.retry;
+      err.perDay = info.perDay;
+      err.detail = info.msg;
+      throw err;
+    }
+    // Hydrogen is brand new and often overloaded (503): keep pinging until it answers (press "stop" to give up).
+    // A 429 is different: we wait exactly as long as Google says (never hammer it), and give up quickly if the quota is for the whole day.
+    let gaiStatus = null;
+    async function gemmaFetch(messages, stream, maxOut, wantThoughts, opts) {
+      opts = opts || {};
+      if (!opts.quiet) window.__gaiCancel = false;
+      let quotaTries = 0, model = gaiModel;
+      const say = (msg) => { statusText.innerText = msg; if (gaiStatus && !opts.quiet) gaiStatus(msg); };
+      let tryNo = 0;
+      const wait = async (sec, label) => {
+        const until = Date.now() + sec * 1000;
+        while (Date.now() < until && !window.__gaiCancel) {
+          say(label + ' ' + (sec < 1 ? sec.toFixed(1) : Math.max(1, Math.ceil((until - Date.now()) / 1000))) + 's (try ' + tryNo + ')...');
+          await sleepMs(500);
+        }
+      };
+      for (let t = 0; ; t++) {
+        if (window.__gaiCancel) throw new Error('Stopped waiting for ' + model + '.');
+        try {
+          return await (gaiInteractions ? gemmaFetchOneI(model, messages, stream, maxOut, wantThoughts, opts.cont) : gemmaFetchOne(model, messages, stream, maxOut, wantThoughts));
+        } catch (e) {
+          if (![429, 500, 502, 503, 504].includes(e.status)) throw e;
+          if (e.status === 429) {
+            gaiCoolUntil = Date.now() + Math.max(60000, (e.retry || 0) * 1000);
+            const giveUp = opts.quiet || e.perDay || ++quotaTries > 20;
+            if (giveUp) {
+              if (gaiFallback && model !== gaiFallback && !opts.quiet) { model = gaiFallback; quotaTries = 0; say(gaiModel + ' is out of quota, trying ' + model + '...'); continue; }
+              throw e;
+            }
+            tryNo = t + 1; await wait(0.5, 'Rate limited (' + e.status + '), pinging again in');
+          } else {
+            tryNo = t + 1; await wait(0.5, model + ' is busy (' + e.status + '), pinging again in');
+          }
+        }
+      }
+    }
+    async function gemmaGenerateLegacy(messages, onTok, onThink) {
+      if (!gaiKey) throw new Error('No AI Studio key. Add one in Settings.');
+      const res = await gemmaFetch(messages, true, 65536, true);
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '', finish = '', block = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line.startsWith('data:')) continue;
+          const data = line.slice(5).trim();
+          if (!data || data === '[DONE]') continue;
+          try {
+            const j = JSON.parse(data);
+            if (j.promptFeedback && j.promptFeedback.blockReason) block = j.promptFeedback.blockReason;
+            const c = j.candidates && j.candidates[0];
+            if (!c) continue;
+            if (c.finishReason) finish = c.finishReason;
+            const parts = (c.content && c.content.parts) || [];
+            for (const pt of parts) {
+              if (typeof pt.text !== 'string' || !pt.text) continue;
+              if (pt.thought) { if (onThink) onThink(pt.text); } else onTok(pt.text);
+            }
+          } catch (e) {}
+        }
+      }
+      if (block) throw new Error('Google blocked this prompt (' + block + ').');
+      if (finish === 'MAX_TOKENS') onTok('\n\n[Stopped: hit the 65K output limit. Type "continue" to keep going.]');
+    }
+    // One short non-streamed answer (used to name chats)
+    async function gemmaOnceLegacy(messages) {
+      const res = await gemmaFetch(messages, false, 8000, false, { quiet: true });
+      const j = await res.json();
+      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      return parts.filter(x => !x.thought && typeof x.text === 'string').map(x => x.text).join('');
+    }
+    // ---------- Interactions API: the same call AI Studio's "Get code" uses (POST /v1beta/interactions) ----------
+    function toInteractionInput(messages) {
+      let sys = '';
+      const steps = [];
+      for (const m of messages) {
+        if (m.role === 'system') { sys += (sys ? '\n\n' : '') + (typeof m.content === 'string' ? m.content : ''); continue; }
+        const content = [];
+        if (Array.isArray(m.content)) {
+          for (const p of m.content) {
+            if (p.type === 'text') { if (String(p.text).trim()) content.push({ type: 'text', text: String(p.text) }); }
+            else if (p.type === 'image_url') {
+              const mm = String(p.image_url.url).match(/^data:([^;]+);base64,(.*)$/);
+              if (mm) content.push({ type: 'image', data: mm[2], mime_type: mm[1] });
+            }
+          }
+        } else if (String(m.content).trim()) content.push({ type: 'text', text: String(m.content) });
+        if (!content.length) continue;
+        steps.push({ type: m.role === 'assistant' ? 'model_output' : 'user_input', content });
+      }
+      return { sys, steps };
+    }
+    // Last-resort shape: the whole chat as one text input
+    function interactionTranscript(steps) {
+      return steps.map(st => (st.type === 'model_output' ? 'Assistant: ' : 'User: ') + st.content.map(c => c.type === 'text' ? c.text : '[image]').join('\n')).join('\n\n');
+    }
+    // Pulls the answer text (and thought summaries) out of one plain (non-streamed) interaction
+    function interactionText(j) {
+      let text = '', think = '';
+      for (const st of ((j && j.steps) || [])) {
+        if (st.type === 'model_output') for (const c of (st.content || [])) { if (c && c.type === 'text' && typeof c.text === 'string') text += c.text; }
+        else if (st.type === 'thought') for (const c of (st.summary || [])) { if (c && c.type === 'text' && typeof c.text === 'string') think += c.text; }
+      }
+      return { text, think };
+    }
+    async function gemmaFetchOneI(model, messages, stream, maxOut, wantThoughts, cont) {
+      const { sys, steps } = toInteractionInput(messages);
+      const url = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+      const web = wantThoughts && gaiSearch && !gaiLow;
+      const lvl = gaiLow ? 'low' : String(gaiThink || '').toLowerCase();
+      const pre = (m) => (/^models\//.test(m) ? m : 'models/' + m);
+      let variants = [
+        { model, out: maxOut, think: wantThoughts ? lvl : 'minimal', sum: wantThoughts, search: web },
+        { model, out: maxOut, think: wantThoughts ? 'high' : '', sum: wantThoughts, search: web },
+        { model, out: maxOut, think: '', sum: false, search: web },
+        { model, out: maxOut, think: '', sum: false, search: false },
+        { model: pre(model), out: maxOut, think: '', sum: false, search: false },
+        { model, out: Math.min(maxOut, 16384), think: '', sum: false, search: false, flat: true }
+      ];
+      if (wantThoughts && gaiSkipLvl && gaiSkipLvl === lvl) variants.shift();
+      const seen = new Set();
+      variants = variants.filter(v => { const k = JSON.stringify(v); if (seen.has(k)) return false; seen.add(k); return true; });
+      let lastTxt = '', res = null;
+      for (const v of variants) {
+        const gc = { max_output_tokens: v.out };
+        if (v.think) gc.thinking_level = v.think;
+        if (v.sum) gc.thinking_summaries = 'auto';
+        const body = { model: v.model, input: v.flat ? interactionTranscript(steps) : steps, stream: !!stream, generation_config: gc };
+        if (sys) body.system_instruction = sys;
+        if (v.search) body.tools = [{ type: 'google_search' }];
+        if (cont) body.continuation_token = cont;
+        res = await gaiLane(() => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gaiKey }, body: JSON.stringify(body) }));
+        if (res.ok) {
+          if (wantThoughts && lvl && lvl !== 'high' && v !== variants[0] && v.think !== lvl) gaiSkipLvl = lvl;
+          return res;
+        }
+        try { lastTxt = await res.text(); } catch (e) { lastTxt = ''; }
+        if (res.status !== 400 && res.status !== 404) break; // 400/404 = "I don't like this setting or name", anything else is real
+      }
+      const info = gaiParseErr(lastTxt);
+      const err = new Error('Gemini API error ' + (res ? res.status : '') + (info.msg ? ': ' + info.msg.slice(0, 1500) : ''));
+      err.status = res ? res.status : 0;
+      err.retry = info.retry;
+      err.perDay = info.perDay;
+      err.detail = info.msg;
+      throw err;
+    }
+    // Streams one reply. The playground asks for 65,536 tokens per part and keeps going with a continuation token until about 1M (16 parts).
+    async function gemmaGenerateI(messages, onTok, onThink) {
+      if (!gaiKey) throw new Error('No AI Studio key. Add one in Settings.');
+      let token = '', part = 0;
+      for (;;) {
+        const res = await gemmaFetch(messages, true, 65536, true, { cont: token });
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '', all = '', sawEvent = false, status = '', nextTok = '';
+        const handle = (j) => {
+          sawEvent = true;
+          const et = j.event_type;
+          if (et === 'error') { const e = new Error('Gemini API error: ' + ((j.error && j.error.message) || 'stream error')); e.status = 0; throw e; }
+          if (et === 'step.start' && j.step && j.step.type === 'model_output' && Array.isArray(j.step.content)) {
+            for (const c of j.step.content) if (c && c.type === 'text' && c.text) onTok(c.text);
+          }
+          if (et === 'step.delta' && j.delta) {
+            const d = j.delta;
+            if (d.type === 'text' && typeof d.text === 'string' && d.text) onTok(d.text);
+            else if (d.type === 'thought_summary' && d.content && typeof d.content.text === 'string' && d.content.text && onThink) onThink(d.content.text);
+          }
+          if (j.interaction) {
+            if (j.interaction.status) status = j.interaction.status;
+            if (j.interaction.continuation_token) nextTok = j.interaction.continuation_token;
+          }
+          if (et === 'interaction.status_update') {
+            if (j.status) status = j.status;
+            if (j.continuation_token) nextTok = j.continuation_token;
+          }
+        };
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = dec.decode(value, { stream: true });
+          all += chunk; buf += chunk;
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line.startsWith('data:')) continue;
+            const data = line.slice(5).trim();
+            if (!data || data === '[DONE]') continue;
+            let j;
+            try { j = JSON.parse(data); } catch (e) { continue; }
+            handle(j);
+          }
+        }
+        if (!sawEvent) { // the server sent one plain interaction instead of a stream: show it anyway
+          try {
+            const j = JSON.parse(all);
+            if (j.error) { const e = new Error('Gemini API error ' + (j.error.code || '') + ': ' + (j.error.message || '')); e.status = j.error.code || 0; throw e; }
+            const t = interactionText(j);
+            if (t.think && onThink) onThink(t.think);
+            if (t.text) onTok(t.text);
+            status = j.status || status;
+            nextTok = j.continuation_token || nextTok;
+          } catch (e) { if (e && e.status !== undefined) throw e; }
+        }
+        if (status === 'failed') throw new Error('Gemini could not finish this reply (status: failed).');
+        if (status === 'incomplete') {
+          if (nextTok && part < 15) { part++; token = nextTok; statusText.innerText = 'Reply continues (part ' + (part + 1) + ')...'; continue; }
+          onTok('\n\n[Stopped: hit the output limit. Type "continue" to keep going.]');
+        }
+        break;
+      }
+    }
+    async function gemmaOnceI(messages) {
+      const res = await gemmaFetch(messages, false, 8000, false, { quiet: true });
+      return interactionText(await res.json()).text;
+    }
+    function gemmaGenerate(messages, onTok, onThink) { return gaiInteractions ? gemmaGenerateI(messages, onTok, onThink) : gemmaGenerateLegacy(messages, onTok, onThink); }
+    function gemmaOnce(messages) { return gaiInteractions ? gemmaOnceI(messages) : gemmaOnceLegacy(messages); }
+
+    // ---------- NVIDIA (integrate.api.nvidia.com, OpenAI-style, streaming + thinking + images) ----------
+    const NV_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+    const NV_DEFAULT_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+    const nvKeyInput = document.getElementById('nv-key');
+    const nvModelInput = document.getElementById('nv-model');
+    const nvProxyInput = document.getElementById('nv-proxy');
+    const nvThinkInput = document.getElementById('nv-think');
+    let nvKey = localStorage.getItem('qwen_nv_key') || '';
+    let nvModel = localStorage.getItem('qwen_nv_model') || '';
+    let nvProxy = localStorage.getItem('qwen_nv_proxy') || '';
+    let nvThink = localStorage.getItem('qwen_nv_think') !== '0';
+    nvKeyInput.value = nvKey; nvModelInput.value = nvModel; nvProxyInput.value = nvProxy; nvThinkInput.checked = nvThink;
+    function updateNvLabel() {
+      if (provider === 'nvidia') document.getElementById('model-label').innerText = (nvModel || NV_DEFAULT_MODEL) + ' (NVIDIA, thinking ' + (nvThink ? 'on' : 'off') + ')' + (nvKey ? '' : ' - add a key');
+    }
+    function saveNv() {
+      nvKey = nvKeyInput.value.trim();
+      nvModel = nvModelInput.value.trim();
+      nvProxy = nvProxyInput.value.trim();
+      nvThink = nvThinkInput.checked;
+      try {
+        localStorage.setItem('qwen_nv_key', nvKey);
+        localStorage.setItem('qwen_nv_model', nvModel);
+        localStorage.setItem('qwen_nv_proxy', nvProxy);
+        localStorage.setItem('qwen_nv_think', nvThink ? '1' : '0');
+      } catch (e) {}
+      statusText.innerText = nvKey ? 'NVIDIA key saved.' : 'No key saved.';
+      updateNvLabel();
+    }
+    document.getElementById('nv-save-btn').onclick = saveNv;
+    [nvKeyInput, nvModelInput, nvProxyInput, nvThinkInput].forEach(el => el.addEventListener('change', saveNv));
+    document.getElementById('nv-clear-btn').onclick = () => { nvKeyInput.value = ''; saveNv(); };
+    async function nvidiaGenerate(messages, onTok, onThink) {
+      if (!nvKey) throw new Error('No NVIDIA key. Add one in Settings (it starts with nvapi-).');
+      const body = {
+        model: nvModel || NV_DEFAULT_MODEL,
+        messages,
+        temperature: 1,
+        top_p: 0.95,
+        max_tokens: 16384,
+        stream: true,
+        chat_template_kwargs: { enable_thinking: nvThink }
+      };
+      let res;
+      try {
+        res = await fetch(nvProxy || NV_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream', 'Authorization': 'Bearer ' + nvKey },
+          body: JSON.stringify(body)
+        });
+      } catch (e) {
+        throw new Error(nvProxy
+          ? 'Could not reach your proxy URL. Check it is right and the Worker is deployed.'
+          : 'The browser blocked the call to NVIDIA (CORS). NVIDIA does not allow direct calls from web pages. Put your Cloudflare Worker URL in the Proxy URL box in Settings.');
+      }
+      if (!res.ok) {
+        let detail = '';
+        try { detail = (await res.text()).slice(0, 300); } catch (e) {}
+        throw new Error('NVIDIA API error ' + res.status + (detail ? ': ' + detail : ''));
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line.startsWith('data:')) continue;
+          const data = line.slice(5).trim();
+          if (data === '[DONE]') return;
+          try {
+            const j = JSON.parse(data);
+            const dl = j.choices && j.choices[0] && j.choices[0].delta;
+            const rs = dl && (dl.reasoning_content || dl.reasoning);
+            if (rs && onThink) onThink(rs);
+            if (dl && dl.content) onTok(dl.content);
+          } catch (e) {}
+        }
+      }
+    }
+    async function grokGenerate(messages, onTok, onThink) {
       if (!grokKey) throw new Error('No API key. Add one in Settings.');
       const isGroq = grokProvider(grokKey) === 'groq';
       const url = isGroq ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.x.ai/v1/chat/completions';
@@ -1281,7 +1839,10 @@ self.onmessage = async (ev) => {
           if (data === '[DONE]') return;
           try {
             const j = JSON.parse(data);
-            const t = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+            const dl = j.choices && j.choices[0] && j.choices[0].delta;
+            const rs = dl && (dl.reasoning_content || dl.reasoning);
+            if (rs && onThink) onThink(rs);
+            const t = dl && dl.content;
             if (t) onTok(t);
           } catch (e) {}
         }
@@ -1298,11 +1859,15 @@ self.onmessage = async (ev) => {
       const g = isApi();
       document.getElementById('grok-settings').style.display = provider === 'grok' ? 'flex' : 'none';
       document.getElementById('pollinations-settings').style.display = provider === 'pollinations' ? 'flex' : 'none';
+      document.getElementById('gemma-settings').style.display = provider === 'gemma' ? 'flex' : 'none';
+      document.getElementById('nvidia-settings').style.display = provider === 'nvidia' ? 'flex' : 'none';
       document.getElementById('local-settings').style.display = g ? 'none' : 'flex';
       document.getElementById('device-group').style.display = g ? 'none' : '';
       document.getElementById('gpu-test-btn').style.display = g ? 'none' : '';
       if (g) {
         if (provider === 'pollinations') { updatePollLabel(); statusText.innerText = 'Status: API ready (no key needed)'; }
+        else if (provider === 'gemma') { updateGaiLabel(); statusText.innerText = gaiKey ? 'Status: API ready' : 'Status: Add your AI Studio key'; }
+        else if (provider === 'nvidia') { updateNvLabel(); statusText.innerText = nvKey ? 'Status: API ready' : 'Status: Add your NVIDIA key'; }
         else { updateGrokLabel(); statusText.innerText = grokKey ? 'Status: API ready' : 'Status: Add your API key'; }
       }
       else if (!modelReady) statusText.innerText = 'Status: Idle';
@@ -1360,6 +1925,17 @@ self.onmessage = async (ev) => {
       'IMAGES: you can generate images. When the user asks you to draw, paint, make or show a picture, reply with one short friendly sentence and then a fenced block whose language tag is image, containing only a detailed English description of the picture (subject, style, colors, lighting, composition). Example: ' + FENCE + 'image\na red fox in a snowy forest, watercolor, soft morning light' + FENCE + ' The app draws it in an image box under your message. Never say you cannot make images and never put an image link or markdown image in the reply.'
     ].join(' ');
 
+    // Tells the model what day it really is (it has no clock of its own) and that it may look things up
+    function nowLine() {
+      let tz = '';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
+      let when = '';
+      try { when = new Date().toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' }); } catch (e) { when = new Date().toString(); }
+      let t = ' The current date and time for the user is ' + when + (tz ? ' (' + tz + ')' : '') + '. Treat this as today; never say today or a date like it is beyond what you can know.';
+      if (provider === 'gemma' && gaiSearch && !gaiLow) t += ' You have live Google Search: for weather, news, scores, prices, release info and anything current, search for it and answer with what you find instead of saying you cannot look it up.';
+      return t;
+    }
+
     historyToggle.onclick = () => historyDrawer.classList.toggle('active');
 
     // If a model crashes WebGPU, the next reload automatically tries the next (smaller / lighter-on-GPU) one.
@@ -1377,7 +1953,7 @@ self.onmessage = async (ev) => {
       return i < 0 ? llamaIdx - 1 : i;
     }
     let loadedIdx = -1;
-    function modelMatchesProvider() { if (provider === 'grok') return !!grokKey; if (provider === 'pollinations') return true; return modelReady && (loadedIdx === llamaIdx) === (provider === 'llama'); }
+    function modelMatchesProvider() { if (provider === 'grok') return !!grokKey; if (provider === 'gemma') return !!gaiKey; if (provider === 'nvidia') return !!nvKey; if (provider === 'pollinations') return true; return modelReady && (loadedIdx === llamaIdx) === (provider === 'llama'); }
     // Entries that genuinely crashed on this machine (the two Qwen 1.5B tries crashed earlier) are skipped.
     let failedModels = JSON.parse(localStorage.getItem('model_failed') || 'null');
     if (!Array.isArray(failedModels)) { failedModels = [0, 1]; localStorage.setItem('model_failed', JSON.stringify(failedModels)); }
@@ -1475,6 +2051,10 @@ self.onmessage = async (ev) => {
 
     function friendlyError(err) {
       const m = (err && err.message) ? err.message : String(err);
+      if (err && err.status === 429) {
+        const when = err.perDay ? 'for today (it resets at midnight Pacific time)' : (err.retry ? 'for about ' + Math.ceil(err.retry) + ' more seconds' : 'for a minute or so');
+        return 'Google says this API key is out of quota ' + when + '. Google applies this limit per project, so every key in the same project shares it. Check ai.dev/rate-limit for the limits on this model and your usage. It is not a bug in the page. Full message from Google: ' + (err.detail || m);
+      }
       if (/abort|assertion/i.test(m)) {
         return 'Model crashed while loading (' + MODELS[modelIdx].name + '). Try setting Run on to CPU only, or reload the page. ' + gpuInfo;
       }
@@ -1625,7 +2205,7 @@ self.onmessage = async (ev) => {
       const file = e.target.files[0];
       e.target.value = '';
       if (file && file.type.startsWith('image/')) {
-        if (!isApi()) { statusText.innerText = 'Images only work with Pollinations / Grok / Groq. Switch the AI in Settings.'; return; }
+        if (!isApi()) { statusText.innerText = 'Images only work with Pollinations / Grok / Groq / NVIDIA. Switch the AI in Settings.'; return; }
         try {
           attachedImage = { name: file.name, dataUrl: await loadImageFile(file) };
           attachedFile = null;
@@ -1715,7 +2295,7 @@ self.onmessage = async (ev) => {
       if (chat && chat.messages && chat.messages.length > 0) {
         hero.style.display = 'none';
         chatContainer.classList.add('active');
-        chat.messages.forEach(m => appendMsg(m.role, m.content, m.img));
+        chat.messages.forEach(m => appendMsg(m.role, m.content, m.img, m.think, m.time));
       } else {
         hero.style.display = 'flex';
         chatContainer.classList.remove('active');
@@ -1740,7 +2320,7 @@ self.onmessage = async (ev) => {
       const out = []; let used = 0;
       for (let i = msgs.length - 1; i >= 0 && out.length < 500; i--) {
         const len = String(msgs[i].content).length;
-        if (out.length && used + len > 20000) break;
+        if (out.length && used + len > (provider === 'gemma' ? (gaiLow ? 24000 : 2000000) : 20000)) break;
         used += len;
         out.unshift({ role: msgs[i].role, content: msgs[i].content, i });
       }
@@ -1771,7 +2351,7 @@ self.onmessage = async (ev) => {
         chats[currentChatId] = { title: text.replace(/\s+/g, ' ').slice(0, 40) || 'Image chat', created: Date.now(), updated: Date.now(), messages: [] };
       }
 
-      appendMsg('user', text, sendImg);
+      appendMsg('user', text, sendImg, null, Date.now());
       saveMessage('user', text, sendImg);
       renderHistory();
 
@@ -1789,16 +2369,56 @@ self.onmessage = async (ev) => {
       waitEl.className = 'wait-dots';
       waitEl.innerHTML = '<i>.</i> <i>.</i> <i>.</i>';
       aiDiv.appendChild(waitEl);
+      const noteEl = document.createElement('div');
+      noteEl.style.cssText = 'font-size:12px;color:#6b7280;margin-top:6px;white-space:normal;display:none;gap:8px;align-items:center';
+      const noteTxt = document.createElement('span');
+      const noteStop = document.createElement('button');
+      noteStop.textContent = 'stop';
+      noteStop.style.cssText = 'background:none;border:none;color:#6b7280;text-decoration:underline;cursor:pointer;font-size:12px;padding:0';
+      noteStop.onclick = () => { window.__gaiCancel = true; };
+      noteEl.appendChild(noteTxt); noteEl.appendChild(noteStop);
+      aiDiv.appendChild(noteEl);
+      gaiStatus = (m) => { noteTxt.textContent = m; noteEl.style.display = 'flex'; };
       let raw = '', shown = 0, generating = true, rafPending = false, resolveDrain;
+      let thinkBox = null;
       const drained = new Promise((r) => { resolveDrain = r; });
+      // Code is revealed line by line at the "Code speed" setting (default 8 lines/s); normal text keeps its smooth pace.
+      let lastT = performance.now(), lineBudget = 0, inCode = false, skipAll = false, lastRateAt = 0;
+      const lineTimes = [];
+      window.__codeSkip = () => { skipAll = true; kick(); };
       function pump() {
         rafPending = false;
+        const now = performance.now(), dt = Math.min(100, now - lastT);
+        lastT = now;
         const backlog = raw.length - shown;
         if (backlog > 0) {
-          shown += Math.max(1, Math.ceil(backlog / 10));
-          renderer.update(raw.slice(0, shown), false);
-          if (stickToBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
+          const limit = skipAll ? 0 : getCodeLps();
+          let end = shown;
+          if (limit > 0 && inCode) {
+            lineBudget = Math.min(2, lineBudget + limit * dt / 1000);
+            while (lineBudget >= 1) {
+              const nl = raw.indexOf('\n', end);
+              if (nl === -1) { if (!generating) end = raw.length; break; }
+              end = nl + 1;
+              lineBudget -= 1;
+            }
+          } else {
+            end = Math.min(raw.length, shown + Math.max(1, Math.ceil(backlog / 10)));
+            if (skipAll) end = raw.length;
+            const fi = skipAll ? -1 : raw.indexOf('```', shown);
+            if (fi >= 0 && fi < end) end = fi + 3; // never split a code fence, so we always know if we are inside code
+          }
+          if (end > shown) {
+            const chunk = raw.slice(shown, end);
+            if (inCode) { const nls = chunk.split('\n').length - 1; for (let k = 0; k < nls; k++) lineTimes.push(now); }
+            if ((chunk.match(/```/g) || []).length % 2) { inCode = !inCode; lineBudget = 0; }
+            shown = end;
+            renderer.update(raw.slice(0, shown), false);
+            if (stickToBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
+          }
         }
+        while (lineTimes.length && now - lineTimes[0] > 1000) lineTimes.shift();
+        if (window.__liveRate && now - lastRateAt > 120) { lastRateAt = now; window.__liveRate.textContent = lineTimes.length + ' lines/s'; }
         if (shown < raw.length) { rafPending = true; requestAnimationFrame(pump); }
         else if (!generating) resolveDrain();
       }
@@ -1807,7 +2427,15 @@ self.onmessage = async (ev) => {
       // First token should arrive quickly on a working GPU; if it never does, treat WebGPU as dead
       async function generateOnce() {
         let timer = null, gotFirst = false;
-        const onTok = (t) => { if (!gotFirst) { gotFirst = true; clearTimeout(timer); waitEl.remove(); } raw += t; kick(); };
+        const first = () => { if (!gotFirst) { gotFirst = true; clearTimeout(timer); waitEl.remove(); noteEl.remove(); gaiStatus = null; } };
+        const onThinkRaw = (t) => {
+          if (!t) return;
+          first();
+          if (!thinkBox) { thinkBox = createThinkBox(); aiDiv.prepend(thinkBox.el); }
+          thinkBox.add(t);
+        };
+        const splitter = makeThinkSplit((t) => { if (!raw) t = t.replace(/^\s+/, ''); if (!t) return; first(); raw += t; kick(); }, onThinkRaw);
+        const onTok = (t) => splitter.push(t);
         if (!isApi() && activeDevice === 'webgpu') {
           timer = setTimeout(() => {
             if (gotFirst) return;
@@ -1817,10 +2445,13 @@ self.onmessage = async (ev) => {
           }, 90000);
         }
         try {
-          if (provider === 'pollinations') await pollGenerate(convo, onTok);
-          else if (provider === 'grok') await grokGenerate(convo, onTok);
+          if (provider === 'pollinations') await pollGenerate(convo, onTok, onThinkRaw);
+          else if (provider === 'grok') await grokGenerate(convo, onTok, onThinkRaw);
+          else if (provider === 'gemma') await gemmaGenerate(convo, onTok, onThinkRaw);
+          else if (provider === 'nvidia') await nvidiaGenerate(convo, onTok, onThinkRaw);
           else if (useMain) await mainGenerate(convo, onTok);
           else await workerGenerate(convo, onTok);
+          splitter.end();
         } finally { clearTimeout(timer); }
       }
       let convo;
@@ -1830,7 +2461,7 @@ self.onmessage = async (ev) => {
           ...buildHistory()
         ];
 
-        if (provider !== 'local') convo[0] = { role: 'system', content: CHAT_SYSTEM };
+        if (provider !== 'local') convo[0] = { role: 'system', content: CHAT_SYSTEM + nowLine() };
         try {
           await generateOnce();
         } catch (ge) {
@@ -1854,13 +2485,14 @@ self.onmessage = async (ev) => {
         else kick();
         await drained;
         waitEl.remove();
+        if (thinkBox) thinkBox.finish();
         renderer.update(raw, true);
         aiDiv.classList.add('done');
         try { const h = extractCode(raw).filter(b => isHtmlCode(b.lang, b.code)).pop(); if (h) openPreview(h.lang || 'html', h.code); } catch (pe) {}
-        addCopyBar(aiDiv, raw, false);
+        addCopyBar(aiDiv, raw, false, Date.now());
         if (stickToBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
 
-        saveMessage('assistant', raw);
+        saveMessage('assistant', raw, null, thinkBox ? thinkBox.text : '');
         if (isApi()) autoTitleChat(currentChatId);
       } catch (e) {
         generating = false;
@@ -2235,11 +2867,9 @@ self.onmessage = async (ev) => {
         dlBtn.title = 'Download';
         dlBtn.innerHTML = DOWNLOAD_ICON;
         dlBtn.onclick = () => {
-          const key = lang.toLowerCase();
-          const ext = EXTENSIONS[key] || (/^[a-z0-9]{1,5}$/.test(key) && key !== 'code' ? key : 'txt');
           const url = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
           const a = document.createElement('a');
-          a.href = url; a.download = 'code.' + ext;
+          a.href = url; a.download = codeFileInfo(lang, code).file;
           document.body.appendChild(a); a.click(); a.remove();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         };
@@ -2260,7 +2890,86 @@ self.onmessage = async (ev) => {
       pre.appendChild(c);
       box.appendChild(head);
       box.appendChild(pre);
-      return { box, label, codeEl: c };
+
+      // file-card view (shown instead of the code when the toggle is on the right)
+      const card = document.createElement('div');
+      card.className = 'code-card';
+      const ic = document.createElement('div');
+      ic.className = 'code-card-ic';
+      ic.innerHTML = '<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"></path></svg>';
+      const ct = document.createElement('div');
+      ct.className = 'code-card-txt';
+      const cTitle = document.createElement('div'); cTitle.className = 'code-card-title';
+      const cSub = document.createElement('div'); cSub.className = 'code-card-sub';
+      ct.appendChild(cTitle); ct.appendChild(cSub);
+      const cRight = document.createElement('div');
+      cRight.style.cssText = 'display:flex;align-items:center;flex-shrink:0';
+      card.appendChild(ic); card.appendChild(ct); card.appendChild(cRight);
+      function setMeta(l, cd) {
+        const info = codeFileInfo(l, cd);
+        cTitle.textContent = info.title;
+        cSub.textContent = 'Code \u00b7 ' + info.langLabel + ' \u00b7 ' + (live ? 'Generating...' : 'Finished');
+      }
+      setMeta(lang, code);
+      if (live) {
+        const sp = document.createElement('div'); sp.className = 'code-spin'; sp.title = 'Generating';
+        cRight.appendChild(sp);
+      } else {
+        const dl2 = document.createElement('button');
+        dl2.className = 'code-btn'; dl2.title = 'Download'; dl2.innerHTML = DOWNLOAD_ICON;
+        dl2.onclick = () => {
+          const url = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
+          const a = document.createElement('a');
+          a.href = url; a.download = codeFileInfo(lang, code).file;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+        cRight.appendChild(dl2);
+      }
+      box.appendChild(card);
+
+      // toggle at the bottom: left = code, right = file card
+      const foot = document.createElement('div');
+      foot.className = 'code-foot';
+      const tog = document.createElement('button');
+      tog.className = 'code-toggle'; tog.title = 'Switch between code and file card';
+      tog.setAttribute('aria-label', 'Switch between code and file card');
+      tog.innerHTML = '<span class="knob"></span>';
+      tog.onclick = () => { window.__cc = !isCodeCompact(); try { localStorage.setItem('qwen_code_compact', window.__cc ? '1' : '0'); } catch (e) {} applyCodeCompact(); };
+      foot.appendChild(tog);
+      box.appendChild(foot);
+      if (isCodeCompact()) box.classList.add('compact');
+      if (live) {
+        const wrap = document.createElement('div');
+        wrap.appendChild(box);
+        const rate = document.createElement('div');
+        rate.style.cssText = 'font-size:11px;color:#9ca3af;margin:-4px 2px 8px;white-space:normal;display:flex;gap:8px;align-items:center';
+        const rt = document.createElement('span'); rt.textContent = '0 lines/s';
+        const sk = document.createElement('button');
+        sk.textContent = 'skip';
+        sk.style.cssText = 'background:none;border:none;color:#6b7280;text-decoration:underline;cursor:pointer;font-size:11px;padding:0';
+        sk.onclick = () => { if (window.__codeSkip) window.__codeSkip(); };
+        rate.appendChild(rt); rate.appendChild(sk);
+        wrap.appendChild(rate);
+        window.__liveRate = rt;
+        return { box: wrap, label, codeEl: c, setMeta };
+      }
+      return { box, label, codeEl: c, setMeta };
+    }
+    function getCodeLps() {
+      if (window.__lps === undefined) { let v = NaN; try { v = parseFloat(localStorage.getItem('qwen_code_lps')); } catch (e) {} window.__lps = isNaN(v) ? 8 : v; }
+      return window.__lps;
+    }
+    function isCodeCompact() { if (window.__cc === undefined) { try { window.__cc = localStorage.getItem('qwen_code_compact') === '1'; } catch (e) { window.__cc = false; } } return window.__cc; }
+    function applyCodeCompact() { const on = isCodeCompact(); document.querySelectorAll('.codebox').forEach(b => b.classList.toggle('compact', on)); }
+    function codeFileInfo(lang, code) {
+      const key = String(lang || '').toLowerCase();
+      let ext = EXTENSIONS[key] || (/^[a-z0-9]{1,5}$/.test(key) && key !== 'code' ? key : 'txt');
+      let base = ext === 'html' ? 'index' : 'code';
+      const m = String(code || '').slice(0, 300).match(/^\s*(?:\/\/|#|<!--|\/\*|--)\s*([A-Za-z0-9_-]+)\.([A-Za-z0-9]{1,5})\b/);
+      if (m) { base = m[1]; ext = m[2].toLowerCase(); }
+      const langLabel = ext === 'html' ? 'HTML' : (key && key !== 'code' ? key.toUpperCase() : ext.toUpperCase());
+      return { file: base + '.' + ext, title: base.charAt(0).toUpperCase() + base.slice(1), langLabel };
     }
 
     // ---------- Math (KaTeX): \( inline \), $$ display $$ and \[ display \] ----------
@@ -2352,7 +3061,7 @@ self.onmessage = async (ev) => {
           const i = parts.length - 1;
           if (!live || live.idx !== i) {
             if (i % 2 === 0) live = { idx: i, root: document.createElement('span'), len: 0 };
-            else { const b = makeCodeBox('code', '', true); live = { idx: i, root: b.box, label: b.label, codeEl: b.codeEl, len: 0 }; }
+            else { const b = makeCodeBox('code', '', true); live = { idx: i, root: b.box, label: b.label, codeEl: b.codeEl, setMeta: b.setMeta, len: 0 }; }
             el.appendChild(live.root);
           }
           if (i % 2 === 0) {
@@ -2362,6 +3071,7 @@ self.onmessage = async (ev) => {
           } else {
             const { lang, code } = splitCode(parts[i]);
             live.label.textContent = lang;
+            if (live.setMeta) live.setMeta(lang, code);
             fadeAppend(live.codeEl, code.slice(live.len));
             live.len = code.length;
           }
@@ -2376,7 +3086,98 @@ self.onmessage = async (ev) => {
       stickToBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 80;
     });
 
-    function addCopyBar(div, text, instant) {
+    // ---------- Thinking section: collapsed "what the AI is working out" above the reply ----------
+    function createThinkBox() {
+      const el = document.createElement('details');
+      el.className = 'think live';
+      const sum = document.createElement('summary');
+      const chev = document.createElement('span'); chev.className = 'think-chev';
+      const title = document.createElement('span'); title.className = 'think-title'; title.textContent = 'Thinking...';
+      sum.appendChild(chev); sum.appendChild(title);
+      const body = document.createElement('div'); body.className = 'think-body';
+      el.appendChild(sum); el.appendChild(body);
+      let text = '', t0 = Date.now(), pending = false;
+      const heads = () => { const out = []; const re = /\*\*([^*\n]{3,90})\*\*/g; let m; while ((m = re.exec(text))) out.push(m[1].trim().replace(/[.:]+$/, '')); return out; };
+      function paint() {
+        pending = false;
+        body.textContent = '';
+        const parts = text.replace(/^\s+/, '').split(/\*\*([^*\n]+)\*\*/);
+        parts.forEach((p, i) => { if (!p) return; if (i % 2) { const b = document.createElement('b'); b.textContent = p; body.appendChild(b); } else body.appendChild(document.createTextNode(p)); });
+        const h = heads();
+        if (el.classList.contains('live')) title.textContent = h.length ? h[h.length - 1] : 'Thinking...';
+        if (body.scrollHeight - body.scrollTop - body.clientHeight < 60) body.scrollTop = body.scrollHeight;
+      }
+      return {
+        el,
+        get text() { return text; },
+        add(t) { text += t; if (!pending) { pending = true; requestAnimationFrame(paint); } },
+        finish() {
+          el.classList.remove('live');
+          paint();
+          const h = heads();
+          const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+          title.textContent = h.length ? h[0] : 'Thought for ' + secs + 's';
+        }
+      };
+    }
+    // Splits a token stream into answer text and <think>...</think> style reasoning (works for any model)
+    function makeThinkSplit(onText, onThink) {
+      const OPENS = [['<think>', '</think>'], ['<thinking>', '</thinking>'], ['<thought>', '</thought>'], ['<|channel>thought', '<channel|>']];
+      let buf = '', inThink = false, close = '';
+      function partialLen(str, tags) {
+        let best = 0;
+        for (const t of tags) for (let k = Math.min(t.length - 1, str.length); k > best; k--) { if (t.startsWith(str.slice(str.length - k))) { best = k; break; } }
+        return best;
+      }
+      function run(final) {
+        for (;;) {
+          if (!inThink) {
+            let idx = -1, tag = null;
+            for (const o of OPENS) { const i = buf.indexOf(o[0]); if (i >= 0 && (idx < 0 || i < idx)) { idx = i; tag = o; } }
+            if (tag) { if (idx > 0) onText(buf.slice(0, idx)); buf = buf.slice(idx + tag[0].length); inThink = true; close = tag[1]; continue; }
+            const keep = final ? 0 : partialLen(buf, OPENS.map(o => o[0]));
+            if (buf.length > keep) onText(buf.slice(0, buf.length - keep));
+            buf = buf.slice(buf.length - keep);
+            return;
+          }
+          const i = buf.indexOf(close);
+          if (i >= 0) { if (i > 0) onThink(buf.slice(0, i)); buf = buf.slice(i + close.length); inThink = false; continue; }
+          const keep = final ? 0 : partialLen(buf, [close]);
+          if (buf.length > keep) onThink(buf.slice(0, buf.length - keep));
+          buf = buf.slice(buf.length - keep);
+          return;
+        }
+      }
+      return { push(t) { buf += t; run(false); }, end() { run(true); } };
+    }
+
+    function timeAgo(t) {
+      const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+      if (sec < 45) return 'just now';
+      const min = Math.round(sec / 60);
+      if (min < 60) return min + ' min ago';
+      const h = Math.floor(min / 60);
+      if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+      const d = Math.floor(h / 24);
+      if (d < 30) return d + (d === 1 ? ' day ago' : ' days ago');
+      return new Date(t).toLocaleDateString();
+    }
+    function makeTimeEl(time) {
+      const el = document.createElement('span');
+      el.className = 'msg-time';
+      el.dataset.t = String(time);
+      el.textContent = timeAgo(time);
+      return el;
+    }
+    setInterval(() => { document.querySelectorAll('.msg-time[data-t]').forEach(el => { el.textContent = timeAgo(Number(el.dataset.t)); }); }, 20000);
+    function addTimeBar(div, time) {
+      const bar = document.createElement('div');
+      bar.className = 'msg-time-bar';
+      bar.appendChild(makeTimeEl(time));
+      div.after(bar);
+    }
+
+    function addCopyBar(div, text, instant, time) {
       const bar = document.createElement('div');
       bar.className = 'msg-actions show' + (instant ? ' static' : '');
       const btn = document.createElement('button');
@@ -2391,16 +3192,19 @@ self.onmessage = async (ev) => {
         setTimeout(() => { btn.innerHTML = COPY_ICON; }, 1200);
       };
       bar.appendChild(btn);
+      if (time) bar.appendChild(makeTimeEl(time));
       div.after(bar);
     }
 
-    function appendMsg(role, text, img) {
+    function appendMsg(role, text, img, think, time) {
       const div = document.createElement('div');
       div.className = `msg ${role}`;
       if (role === 'assistant') { renderRich(div, text); if (text) div.classList.add('done', 'static'); } else div.innerText = text;
+      if (role === 'assistant' && think) { const tb = createThinkBox(); tb.add(think); tb.finish(); div.prepend(tb.el); }
       if (role === 'user' && img) { const im = document.createElement('img'); im.className = 'user-img'; im.src = img; div.prepend(im); }
       chatContainer.appendChild(div);
-      if (role === 'assistant' && text) addCopyBar(div, text, true);
+      if (role === 'assistant' && text) addCopyBar(div, text, true, time);
+      if (role === 'user' && time) addTimeBar(div, time);
       if (role === 'user') stickToBottom = true;
       if (stickToBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
       return div;
@@ -2438,6 +3242,35 @@ self.onmessage = async (ev) => {
     document.querySelector('.input-pill').addEventListener('click', (e) => {
       if (!e.target.closest('button, #detach-btn')) userInput.focus();
     });
+
+    // ---------- Up / down arrows: jump to the previous / next prompt you sent ----------
+    const navArrows = document.getElementById('nav-arrows');
+    function userPromptTops() {
+      const base = chatContainer.getBoundingClientRect().top;
+      return Array.from(chatContainer.querySelectorAll('.msg.user')).map(el => el.getBoundingClientRect().top - base + chatContainer.scrollTop);
+    }
+    function jumpPrompt(dir) {
+      const tops = userPromptTops();
+      const cur = chatContainer.scrollTop;
+      let target = null;
+      if (dir < 0) { for (let i = tops.length - 1; i >= 0; i--) { if (tops[i] < cur + 20 - 24) { target = tops[i]; break; } } }
+      else { for (let i = 0; i < tops.length; i++) { if (tops[i] > cur + 20 + 24) { target = tops[i]; break; } } }
+      if (target === null) {
+        if (dir > 0) chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+        else chatContainer.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      chatContainer.scrollTo({ top: Math.max(0, target - 20), behavior: 'smooth' });
+    }
+    document.getElementById('nav-up').onclick = () => jumpPrompt(-1);
+    document.getElementById('nav-down').onclick = () => jumpPrompt(1);
+    new MutationObserver(() => navArrows.classList.toggle('show', chatContainer.classList.contains('active'))).observe(chatContainer, { attributes: true, attributeFilter: ['class'] });
+    navArrows.classList.toggle('show', chatContainer.classList.contains('active'));
+
+    const codeSpeedSel = document.getElementById('code-speed');
+    codeSpeedSel.value = String(getCodeLps());
+    if (codeSpeedSel.value !== String(getCodeLps())) codeSpeedSel.value = '8';
+    codeSpeedSel.onchange = () => { window.__lps = parseFloat(codeSpeedSel.value); try { localStorage.setItem('qwen_code_lps', String(window.__lps)); } catch (e) {} };
 
     sendBtn.onclick = handleSend;
     userInput.onkeypress = (e) => { if (e.key === 'Enter') handleSend(); };
