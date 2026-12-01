@@ -99,6 +99,10 @@
       font-size: 13px;
     }
     .settings-dropdown.active { display: flex; }
+    .settings-dropdown { max-height: calc(100vh - 80px); overflow-y: auto; }
+    #sys-input { width: 100%; min-height: 110px; max-height: 40vh; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #e5e7eb; background: #f9fafb; color: #374151; font-size: 11px; line-height: 1.45; outline: none; }
+    #sys-input:focus { border-color: #93c5fd; }
+    #sys-state { font-size: 11px; color: #6b7280; }
 
     .setting-group { display: flex; flex-direction: column; gap: 6px; }
     .setting-input {
@@ -556,6 +560,14 @@
         </select>
       </div>
 
+      <div class="setting-group">
+        <div class="setting-label">System instructions</div>
+        <textarea id="sys-input" spellcheck="false" placeholder="Empty = nothing is sent, the model runs as it is"></textarea>
+        <button class="action-btn" id="sys-reset">Reset to default instructions</button>
+        <button class="action-btn" id="sys-old">Fill with the old QwenBot prompt</button>
+        <div id="sys-state"></div>
+      </div>
+
       <div id="grok-settings" style="display:none; flex-direction:column; gap:10px;">
         <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer"
           style="font-size:12px; color:#2563eb; text-decoration:underline; text-align:center;">Groq api key</a>
@@ -606,6 +618,9 @@
           style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #d1d5db; font-size:12px; box-sizing:border-box;">
         <label style="font-size:12px; color:#374151; display:flex; align-items:center; gap:8px;">
           <input type="checkbox" id="nv-think" checked> Thinking on (shows reasoning)
+        </label>
+        <label style="font-size:12px; color:#374151; display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="nv-web" checked> Web search (the model can look things up)
         </label>
         <button class="action-btn" id="nv-save-btn">Save</button>
         <button class="action-btn" id="nv-clear-btn">Clear Saved Key</button>
@@ -1242,11 +1257,11 @@ self.onmessage = async (ev) => {
         chat.autoTitled = true;
         const firstUser = chat.messages.find(m => m.role === 'user');
         const firstAi = chat.messages.find(m => m.role === 'assistant');
-        if ((provider === 'gemma' && gaiLow) || provider === 'nvidia') { // low-token mode: name the chat from the first words, no API call
+        const firstWords = () => {
           const w = String(firstUser ? firstUser.content : '').replace(/\[Attached File:[\s\S]*$/, '').replace(/[\r\n]+/g, ' ').replace(/[\"'`*#]/g, '').trim().split(/\s+/).slice(0, 6).join(' ');
           if (w) { chat.title = w.charAt(0).toUpperCase() + w.slice(1); saveChats(); renderHistory(); }
-          return;
-        }
+        };
+        if (provider === 'gemma' && gaiLow) { firstWords(); return; } // low-token mode: name the chat from the first words, no API call
         const convoText = 'User: ' + String(firstUser ? firstUser.content : '').slice(0, 500) + '\nAssistant: ' + String(firstAi ? firstAi.content : '').slice(0, 500);
         const titleMsgs = [
           { role: 'system', content: 'You name chats. Read the start of a conversation and reply with ONLY a short title of 2 to 6 words for the topic being discussed, worded like a clear topic or task, for example "How to bake cookies" or "Fixing a Python import error". No quotes, no ending punctuation, no extra text.' },
@@ -1256,6 +1271,15 @@ self.onmessage = async (ev) => {
         if (provider === 'gemma') {
           const gt = await gemmaOnce(titleMsgs);
           res = { ok: true, json: async () => ({ choices: [{ message: { content: gt } }] }) };
+        } else if (provider === 'nvidia') {
+          try {
+            res = await fetch(nvProxy || NV_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + nvKey },
+              body: JSON.stringify({ model: nvModel || NV_DEFAULT_MODEL, messages: titleMsgs, temperature: 0.3, max_tokens: 200, stream: false, chat_template_kwargs: { enable_thinking: false } })
+            });
+          } catch (e) { firstWords(); return; }
+          if (!res.ok) { console.warn('NVIDIA title HTTP', res.status); firstWords(); return; }
         } else if (provider === 'pollinations') {
           await sleepMs(3500); // keep clear of the free tier's per-IP request spacing
           res = await pollRequest(titleMsgs, false, { max_tokens: 400 }); // no temperature: some models reject anything but their default
@@ -1274,6 +1298,7 @@ self.onmessage = async (ev) => {
         const j = await res.json();
         let t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
         t = t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^\s*(chat\s*)?title\s*[:\-]\s*/i, '').replace(/["'`*#]/g, '').replace(/[.!?:]+$/, '').replace(/\s+/g, ' ').trim();
+        if ((!t || t.length > 60) && provider === 'nvidia') { firstWords(); return; }
         if (!t || t.length > 60) { chat.autoTitled = false; console.warn('Auto-title gave unusable result:', JSON.stringify(j).slice(0, 300)); return; }
         chat.title = t.charAt(0).toUpperCase() + t.slice(1);
         saveChats();
@@ -1690,11 +1715,13 @@ self.onmessage = async (ev) => {
     const nvModelInput = document.getElementById('nv-model');
     const nvProxyInput = document.getElementById('nv-proxy');
     const nvThinkInput = document.getElementById('nv-think');
+    const nvWebInput = document.getElementById('nv-web');
     let nvKey = localStorage.getItem('qwen_nv_key') || '';
     let nvModel = localStorage.getItem('qwen_nv_model') || '';
     let nvProxy = localStorage.getItem('qwen_nv_proxy') || '';
     let nvThink = localStorage.getItem('qwen_nv_think') !== '0';
-    nvKeyInput.value = nvKey; nvModelInput.value = nvModel; nvProxyInput.value = nvProxy; nvThinkInput.checked = nvThink;
+    let nvWeb = localStorage.getItem('qwen_nv_web') !== '0';
+    nvKeyInput.value = nvKey; nvModelInput.value = nvModel; nvProxyInput.value = nvProxy; nvThinkInput.checked = nvThink; nvWebInput.checked = nvWeb;
     function updateNvLabel() {
       if (provider === 'nvidia') document.getElementById('model-label').innerText = (nvModel || NV_DEFAULT_MODEL) + ' (NVIDIA, thinking ' + (nvThink ? 'on' : 'off') + ')' + (nvKey ? '' : ' - add a key');
     }
@@ -1703,49 +1730,85 @@ self.onmessage = async (ev) => {
       nvModel = nvModelInput.value.trim();
       nvProxy = nvProxyInput.value.trim();
       nvThink = nvThinkInput.checked;
+      nvWeb = nvWebInput.checked;
       try {
         localStorage.setItem('qwen_nv_key', nvKey);
         localStorage.setItem('qwen_nv_model', nvModel);
         localStorage.setItem('qwen_nv_proxy', nvProxy);
         localStorage.setItem('qwen_nv_think', nvThink ? '1' : '0');
+        localStorage.setItem('qwen_nv_web', nvWeb ? '1' : '0');
       } catch (e) {}
       statusText.innerText = nvKey ? 'NVIDIA key saved.' : 'No key saved.';
       updateNvLabel();
     }
     document.getElementById('nv-save-btn').onclick = saveNv;
-    [nvKeyInput, nvModelInput, nvProxyInput, nvThinkInput].forEach(el => el.addEventListener('change', saveNv));
+    [nvKeyInput, nvModelInput, nvProxyInput, nvThinkInput, nvWebInput].forEach(el => el.addEventListener('change', saveNv));
     document.getElementById('nv-clear-btn').onclick = () => { nvKeyInput.value = ''; saveNv(); };
-    async function nvidiaGenerate(messages, onTok, onThink) {
-      if (!nvKey) throw new Error('No NVIDIA key. Add one in Settings (it starts with nvapi-).');
-      const body = {
-        model: nvModel || NV_DEFAULT_MODEL,
-        messages,
-        temperature: 1,
-        top_p: 0.95,
-        max_tokens: 16384,
-        stream: true,
-        chat_template_kwargs: { enable_thinking: nvThink }
-      };
-      let res;
-      try {
-        res = await fetch(nvProxy || NV_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream', 'Authorization': 'Bearer ' + nvKey },
-          body: JSON.stringify(body)
-        });
-      } catch (e) {
-        throw new Error(nvProxy
-          ? 'Could not reach your proxy URL. Check it is right and the Worker is deployed.'
-          : 'The browser blocked the call to NVIDIA (CORS). NVIDIA does not allow direct calls from web pages. Put your Cloudflare Worker URL in the Proxy URL box in Settings.');
-      }
-      if (!res.ok) {
+    // ---- NVIDIA: web search tools + big output limit ----
+    const NV_TOOLS = [
+      { type: 'function', function: { name: 'web_search', description: 'Search the internet for current or factual information (news, weather, prices, scores, anything after your training, or anything you are unsure about). Returns result titles, links and snippets.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'The search query' } }, required: ['query'] } } },
+      { type: 'function', function: { name: 'read_page', description: 'Open a web page by its full URL and return its text. Use it to read a result from web_search in detail.', parameters: { type: 'object', properties: { url: { type: 'string', description: 'Full http(s) URL' } }, required: ['url'] } } }
+    ];
+    const NV_TIERS = [65536, 32768, 16384, 8192]; // biggest reply size first; steps down if NVIDIA says it is too big
+    let nvToolsBad = false;
+    function nvMaxTok() { let v = 0; try { v = parseInt(localStorage.getItem('qwen_nv_maxtok') || '0', 10); } catch (e) {} return NV_TIERS.includes(v) ? v : NV_TIERS[0]; }
+    function nvToday() { try { return new Date().toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' }); } catch (e) { return new Date().toString(); } }
+    async function nvFetchText(url, ms) {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+      try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); }
+      finally { clearTimeout(t); }
+    }
+    async function webSearch(q) {
+      q = String(q || '').trim();
+      if (!q) return 'Empty search query.';
+      const head = 'Today is ' + nvToday() + '. Web results for "' + q + '":\n';
+      try { // keyless: DuckDuckGo results page read through r.jina.ai (allows browser calls)
+        let t = await nvFetchText('https://r.jina.ai/https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q), 20000);
+        t = t.replace(/(?:https?:)?\/\/duckduckgo\.com\/l\/\?uddg=([^&)\s"]+)[^)\s"]*/g, (m, u) => { try { return decodeURIComponent(u); } catch (e) { return m; } }).replace(/\n{3,}/g, '\n\n').trim();
+        if (t.length > 200 && !/unusual traffic|anomaly|captcha/i.test(t.slice(0, 800))) return head + t.slice(0, 7000);
+      } catch (e) { console.warn('DDG search failed', e); }
+      try { // fallback: Wikipedia search (always allows browser calls)
+        const j = JSON.parse(await nvFetchText('https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=6&srsearch=' + encodeURIComponent(q), 15000));
+        const rows = (j.query && j.query.search) || [];
+        if (rows.length) return head + '(Only Wikipedia was reachable)\n' + rows.map(r => '- ' + r.title + ' (https://en.wikipedia.org/wiki/' + encodeURIComponent(r.title.replace(/ /g, '_')) + '): ' + String(r.snippet).replace(/<[^>]+>/g, '')).join('\n');
+      } catch (e) { console.warn('Wikipedia search failed', e); }
+      return head + 'The search failed and returned nothing. Tell the user you could not reach the web right now instead of guessing.';
+    }
+    async function readPage(u) {
+      u = String(u || '').trim();
+      if (!/^https?:\/\//i.test(u)) return 'That is not a valid http(s) URL.';
+      try { return (await nvFetchText('https://r.jina.ai/' + u, 25000)).slice(0, 14000); }
+      catch (e) { return 'Could not open that page (' + (e.message || e) + ').'; }
+    }
+    async function nvStreamOnce(msgs, onTok, onThink, withTools) {
+      const tiers = NV_TIERS.slice(NV_TIERS.indexOf(nvMaxTok()));
+      let tools = withTools, res = null;
+      for (let tries = 0; tries < 8; tries++) {
+        const body = { model: nvModel || NV_DEFAULT_MODEL, messages: msgs, temperature: 1, top_p: 0.95, max_tokens: tiers[0], stream: true, chat_template_kwargs: { enable_thinking: nvThink } };
+        if (tools) { body.tools = NV_TOOLS; body.tool_choice = 'auto'; }
+        try {
+          res = await fetch(nvProxy || NV_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream', 'Authorization': 'Bearer ' + nvKey },
+            body: JSON.stringify(body)
+          });
+        } catch (e) {
+          throw new Error(nvProxy
+            ? 'Could not reach your proxy URL. Check it is right and the Worker is deployed.'
+            : 'The browser blocked the call to NVIDIA (CORS). NVIDIA does not allow direct calls from web pages. Put your Cloudflare Worker URL in the Proxy URL box in Settings.');
+        }
+        if (res.ok) break;
         let detail = '';
-        try { detail = (await res.text()).slice(0, 300); } catch (e) {}
+        try { detail = (await res.text()).slice(0, 400); } catch (e) {}
+        const client = res.status >= 400 && res.status < 500;
+        if (client && tools && /tool/i.test(detail)) { tools = false; nvToolsBad = true; if (onThink) onThink('\n(NVIDIA rejected the web search tools for this model, so search is off.)\n'); continue; }
+        if (client && tiers.length > 1 && /max_tokens|max_completion|too large|exceed|context/i.test(detail)) { tiers.shift(); continue; }
         throw new Error('NVIDIA API error ' + res.status + (detail ? ': ' + detail : ''));
       }
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let buf = '';
+      if (!res || !res.ok) throw new Error('NVIDIA API error: could not start the request.');
+      try { localStorage.setItem('qwen_nv_maxtok', String(tiers[0])); } catch (e) {}
+      const reader = res.body.getReader(), dec = new TextDecoder(), calls = [];
+      let buf = '', text = '';
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -1756,14 +1819,39 @@ self.onmessage = async (ev) => {
           buf = buf.slice(nl + 1);
           if (!line.startsWith('data:')) continue;
           const data = line.slice(5).trim();
-          if (data === '[DONE]') return;
+          if (data === '[DONE]') return { calls: calls.filter(Boolean), text };
           try {
             const j = JSON.parse(data);
             const dl = j.choices && j.choices[0] && j.choices[0].delta;
-            const rs = dl && (dl.reasoning_content || dl.reasoning);
+            if (!dl) continue;
+            const rs = dl.reasoning_content || dl.reasoning;
             if (rs && onThink) onThink(rs);
-            if (dl && dl.content) onTok(dl.content);
+            if (dl.content) { text += dl.content; onTok(dl.content); }
+            if (dl.tool_calls) for (const t of dl.tool_calls) {
+              const k = t.index == null ? 0 : t.index;
+              const c = calls[k] || (calls[k] = { id: '', name: '', args: '' });
+              if (t.id) c.id = t.id;
+              if (t.function) { if (t.function.name && !c.name) c.name = t.function.name; if (t.function.arguments) c.args += t.function.arguments; }
+            }
           } catch (e) {}
+        }
+      }
+      return { calls: calls.filter(Boolean), text };
+    }
+    async function nvidiaGenerate(messages, onTok, onThink) {
+      if (!nvKey) throw new Error('No NVIDIA key. Add one in Settings (it starts with nvapi-).');
+      const msgs = messages.slice();
+      for (let round = 0; round < 8; round++) {
+        const r = await nvStreamOnce(msgs, onTok, onThink, nvWeb && !nvToolsBad && round < 7);
+        if (!r.calls.length) return;
+        msgs.push({ role: 'assistant', content: r.text || '', tool_calls: r.calls.map((c, i) => ({ id: c.id || ('call_' + round + '_' + i), type: 'function', function: { name: c.name, arguments: c.args || '{}' } })) });
+        for (let i = 0; i < r.calls.length; i++) {
+          const c = r.calls[i]; let a = {}; try { a = JSON.parse(c.args || '{}'); } catch (e) {}
+          let out;
+          if (c.name === 'web_search') { if (onThink) onThink('\nSearching the web: ' + (a.query || '') + '\n'); out = await webSearch(a.query); }
+          else if (c.name === 'read_page') { if (onThink) onThink('\nReading page: ' + (a.url || '') + '\n'); out = await readPage(a.url); }
+          else out = 'Unknown tool: ' + c.name;
+          msgs.push({ role: 'tool', tool_call_id: c.id || ('call_' + round + '_' + i), content: out });
         }
       }
     }
@@ -1917,13 +2005,27 @@ self.onmessage = async (ev) => {
 
     const FENCE = '```';
     const CHAT_SYSTEM = [
-      'You are QwenBot, a warm, quick-witted assistant. You can chat about pretty much anything: answer questions, brainstorm ideas, give quick advice, or just be a friendly ear. Keep the tone conversational, never robotic, preachy or corporate. Match the mood and energy of the user, keep casual replies short, add a dash of humor when it fits, and emojis are always welcome. Ask a brief follow-up question only when it really helps.',
+      'You are a warm, quick-witted assistant chatting inside a web app called QwenBot (the app name is just a label; it is not your name or your maker). You can chat about pretty much anything: answer questions, brainstorm ideas, give quick advice, or just be a friendly ear. Keep the tone conversational, never robotic, preachy or corporate. Match the mood and energy of the user, keep casual replies short, add a dash of humor when it fits, and emojis are always welcome. Ask a brief follow-up question only when it really helps.',
       'FORMATTING: use **bold**, *italic*, and ==highlight== (sparingly) to make points pop. Never use headers or markdown bullet syntax. Never put normal chat in a code block.',
       'CODE: when the user wants code, write complete, correct, working code in a fenced code block with the proper language tag right after the three backticks (python, javascript, html, css, sql and so on), ready to copy and paste, with at most a couple of short sentences before or after it. Fenced blocks are for code only.',
       'MATH: write LaTeX inside \\( ... \\) for inline math or $$ ... $$ for display math. The app renders it into neat fractions, integrals, Greek symbols, matrices and so on.',
       'HTML PAGES: you can generate a complete HTML page with inline CSS and JS. Give ONE complete self-contained html file that renders correctly when saved as a .html file and opened, which is perfect for little demos, animations, or custom-styled text.',
       'IMAGES: you can generate images. When the user asks you to draw, paint, make or show a picture, reply with one short friendly sentence and then a fenced block whose language tag is image, containing only a detailed English description of the picture (subject, style, colors, lighting, composition). Example: ' + FENCE + 'image\na red fox in a snowy forest, watercolor, soft morning light' + FENCE + ' The app draws it in an image box under your message. Never say you cannot make images and never put an image link or markdown image in the reply.'
     ].join(' ');
+
+    // Tells the model which model it really is, so it stops claiming to be "QwenBot by Alibaba Cloud"
+    function identityLine() {
+      let m = '', via = '';
+      try {
+        if (provider === 'nvidia') { m = nvModel || NV_DEFAULT_MODEL; via = 'NVIDIA'; }
+        else if (provider === 'gemma') { m = gaiModel; via = 'Google AI Studio'; }
+        else if (provider === 'grok') { m = grokModel; via = 'Groq'; }
+        else if (provider === 'pollinations') { m = pollModel; via = 'Pollinations'; }
+        else if (loadedIdx >= 0 && MODELS[loadedIdx]) { m = MODELS[loadedIdx].name; via = 'a local in-browser runtime'; }
+      } catch (e) {}
+      return ' ABOUT YOU: ' + (m ? 'the model running you is ' + m + ' (served via ' + via + '). ' : 'the exact model running you is chosen in the app settings and you may not know it. ') +
+        'If asked who or what you are or who made you, answer truthfully from this: say which model you are and that you are being used inside an app called QwenBot, and name the company that really made that model if you know it. Do not say you are called QwenBot, and do not claim to be Qwen or made by Alibaba Cloud unless the model named above really is a Qwen model. If you are not sure who made the model, say you are not sure rather than guessing.';
+    }
 
     // Tells the model what day it really is (it has no clock of its own) and that it may look things up
     function nowLine() {
@@ -2461,7 +2563,9 @@ self.onmessage = async (ev) => {
           ...buildHistory()
         ];
 
-        if (provider !== 'local') convo[0] = { role: 'system', content: CHAT_SYSTEM + nowLine() };
+        // No hidden instructions: only what is typed in Settings > System instructions is sent. Empty = no system message at all.
+        if (hasCustomSystem()) convo[0] = { role: 'system', content: getSystemText() };
+        else if (provider !== 'local') convo.shift();
         try {
           await generateOnce();
         } catch (ge) {
@@ -3305,6 +3409,33 @@ self.onmessage = async (ev) => {
     if (!isApi()) autoLoadIfCached();
 
     renderHistory();
+
+    // ===== System instructions (Settings) =====
+    const SYS_KEY = 'qwen_system_prompt';
+    const sysInput = document.getElementById('sys-input');
+    const sysReset = document.getElementById('sys-reset');
+    const sysState = document.getElementById('sys-state');
+    let sysCustom = '';
+    try { sysCustom = localStorage.getItem(SYS_KEY) || ''; } catch (e) {}
+    function getSystemText() { return sysCustom; }
+    function hasCustomSystem() { return !!sysCustom.trim(); }
+    function refreshSysState() { sysState.textContent = hasCustomSystem() ? 'Sending your custom instructions (saved).' : 'Default: no instructions sent. The model runs as it is.'; }
+    sysInput.value = sysCustom;
+    refreshSysState();
+    sysInput.addEventListener('input', () => {
+      sysCustom = sysInput.value;
+      try {
+        if (hasCustomSystem()) localStorage.setItem(SYS_KEY, sysCustom); else localStorage.removeItem(SYS_KEY);
+      } catch (e) {}
+      refreshSysState();
+    });
+    sysReset.onclick = () => {
+      sysCustom = '';
+      try { localStorage.removeItem(SYS_KEY); } catch (e) {}
+      sysInput.value = '';
+      refreshSysState();
+    };
+    document.getElementById('sys-old').onclick = () => { sysInput.value = CHAT_SYSTEM; sysInput.dispatchEvent(new Event('input')); };
   </script>
 </body>
 </html>
